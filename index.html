@@ -81,7 +81,8 @@ window.__drLoaded = true;
 /* ================= SETTINGS (edit here) ================= */
 const ADMIN_EMAIL   = 'lifymon@gmail.com';   // you: admin + courier. Must match the Firestore rules.
 const SUPPORT_EMAIL = '';                    // shown in the footer if filled in
-const DELIVERY_FEE  = 5.99;                  // flat fee in euro, shown at checkout
+const DELIVERY_FEE  = 9.99;                  // flat fee in euro, shown at checkout
+const MIN_ORDER     = 15;                    // minimum food total in euro
 const KOR           = true;                  // true = small-business scheme (no BTW charged). Set false if you charge BTW
 const KOR_LIMIT     = 20000;                 // yearly turnover limit for the KOR
 const PAY_WINDOW_MS = 120000;                // restaurant has 2 minutes to send the payment link
@@ -291,6 +292,7 @@ function viewRestaurant(id) {
   const open = isOpen(r);
   let h = `<a href="#/">← All shops</a><h1>${esc(r.name)} <span class="chip ${open ? 'open' : 'closed'}">${open ? 'Open' : 'Closed'}</span></h1>`;
   h += `<p class="muted">${esc(r.description)}</p>`;
+  h += `<p class="muted">Delivery ${eur(DELIVERY_FEE)} · minimum order ${eur(MIN_ORDER)} (food)</p>`;
   if (!open) h += `<div class="notice">This shop is closed right now. You can look at the menu but not order.</div>`;
   h += `<div class="card">`;
   const menu = r.menu || [];
@@ -324,8 +326,10 @@ function viewCart() {
   const open = isOpen(r);
   const sub = round2(lines.reduce((a, l) => a + l.price * l.qty, 0));
   const total = round2(sub + DELIVERY_FEE);
+  const short = round2(MIN_ORDER - sub);
   let h = `<h1>Your order from ${esc(r.name)}</h1>`;
   if (!open) h += `<div class="notice bad">This shop is closed right now, so you can't place the order.</div>`;
+  if (short > 0) h += `<div class="notice bad">Minimum order is ${eur(MIN_ORDER)} for food. Add ${eur(short)} more to order.</div>`;
   h += `<div class="card">`;
   lines.forEach(l => {
     h += `<div class="row"><div><b>${esc(l.name)}</b><div class="muted">${eur(l.price)} each</div></div>
@@ -339,7 +343,7 @@ function viewCart() {
     <label>Phone number</label><input data-draft="co_phone" type="tel" value="${esc(val('co_phone'))}" autocomplete="tel">
     <label>Note for the shop or courier (optional)</label><textarea data-draft="co_note" maxlength="300">${esc(val('co_note'))}</textarea></div>`;
   h += `<div class="notice">How it works: after you order, the shop has 2 minutes to send you a payment link. Pay it, and they start preparing your order.</div>`;
-  h += S.user ? `<button class="btn block" data-act="place" ${open ? '' : 'disabled'}>Place order · ${eur(total)}</button>` : signInBlock('Sign in with Google to place your order.');
+  h += S.user ? `<button class="btn block" data-act="place" ${(open && short <= 0) ? '' : 'disabled'}>${short > 0 ? 'Add ' + eur(short) + ' more' : 'Place order · ' + eur(total)}</button>` : signInBlock('Sign in with Google to place your order.');
   return h;
 }
 
@@ -570,6 +574,7 @@ const actions = {
     need(address.length >= 5, 'Please enter your delivery address');
     need(phone.length >= 6, 'Please enter your phone number');
     const subtotal = round2(lines.reduce((a, l) => a + l.price * l.qty, 0));
+    need(subtotal >= MIN_ORDER, 'Minimum order is ' + eur(MIN_ORDER) + ' for food');
     await addDoc(collection(db, 'orders'), {
       customerUid: S.user.uid, customerName: S.user.name.slice(0, 80),
       ownerUid: r.id, restaurantId: r.id, restaurantName: r.name, restaurantAddress: r.address, restaurantPhone: r.phone,
