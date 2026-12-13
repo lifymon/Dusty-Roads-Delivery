@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1c1713">
+<title>Dusty Roads Delivery</title>
+<style>
+  :root{
+    --bg:#1c1713; --card:#2a221b; --card2:#342b22; --line:#4a3d30;
+    --text:#f3e9dc; --muted:#b8a791; --accent:#e0a458; --accent-dark:#c4883a;
+    --good:#7fbf7b; --bad:#e07a6b; --warn:#e6c35c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.4}
+  a{color:var(--accent)}
+  header{position:sticky;top:0;z-index:10;background:#241d17;border-bottom:1px solid var(--line);padding:10px 12px}
+  .brand{display:block;font-weight:800;font-size:19px;color:var(--text);text-decoration:none;margin-bottom:8px}
+  .brand span{color:var(--accent)}
+  nav{display:flex;flex-wrap:wrap;gap:6px}
+  nav a,nav button{font:inherit;font-size:14px;font-weight:600;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);text-decoration:none;cursor:pointer}
+  nav a.on{background:var(--accent);border-color:var(--accent);color:#1c1713}
+  .badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;text-align:center}
+  main{max-width:720px;margin:0 auto;padding:14px 12px 90px}
+  h1{font-size:22px;margin:6px 0 12px}
+  h2{font-size:18px;margin:22px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .muted{color:var(--muted);font-size:14px}
+  .chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid var(--line)}
+  .chip.open{color:var(--good);border-color:var(--good)}
+  .chip.closed{color:var(--bad);border-color:var(--bad)}
+  .chip.wait{color:var(--warn);border-color:var(--warn)}
+  .btn{font:inherit;font-weight:700;padding:12px 16px;border-radius:12px;border:0;background:var(--accent);color:#1c1713;cursor:pointer}
+  .btn:active{background:var(--accent-dark)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .btn.danger{background:transparent;border:1px solid var(--bad);color:var(--bad)}
+  .btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
+  .btn.block{display:block;width:100%;text-align:center;text-decoration:none}
+  .btn[disabled]{opacity:.4;cursor:not-allowed}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+  input,textarea{width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#1c1713;color:var(--text)}
+  input:focus,textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+  textarea{min-height:70px;resize:vertical}
+  .grid2{display:grid;grid-template-columns:1fr 110px;gap:8px}
+  .qty{display:flex;align-items:center;gap:10px}
+  .qty button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:20px;cursor:pointer}
+  .total{display:flex;justify-content:space-between;padding:4px 0}
+  .total.big{font-weight:800;font-size:18px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+  .notice{padding:12px;border-radius:12px;background:#3a2f1f;border:1px solid var(--warn);color:#f1e0a8;margin-bottom:12px}
+  .notice.bad{background:#3b2220;border-color:var(--bad);color:#f3c4bc}
+  .notice.good{background:#22351f;border-color:var(--good);color:#cfe8cc}
+  .cartbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:9;max-width:696px;margin:0 auto}
+  #toast{position:fixed;left:12px;right:12px;top:12px;z-index:50;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:696px;margin:0 auto}
+  .t{padding:12px 14px;border-radius:12px;background:#22351f;border:1px solid var(--good);color:#e6f4e4;font-weight:600;box-shadow:0 6px 20px #0008}
+  .t.bad{background:#3b2220;border-color:var(--bad);color:#f8d8d2}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button{flex:1}
+  ul.items{margin:6px 0;padding-left:20px}
+  footer{max-width:720px;margin:0 auto;padding:0 12px 100px;color:var(--muted);font-size:13px}
+  footer details{margin-bottom:8px}
+  .g{display:inline-block;width:20px;height:20px;border-radius:50%;background:#fff;color:#4285f4;font-weight:900;text-align:center;line-height:20px;margin-right:8px}
+  .center{text-align:center;padding:30px 10px}
+</style>
+</head>
+<body>
+<div id="app"><div class="center">Loading…</div></div>
+<div id="toast"></div>
+<script>
+  setTimeout(function(){ if(!window.__drLoaded){ document.getElementById('app').innerHTML='<div class="center">Could not load the app. Check your internet connection and refresh.</div>'; } }, 8000);
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, onSnapshot, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+window.__drLoaded = true;
+
+/* ================= SETTINGS (edit here) ================= */
+const ADMIN_EMAIL   = 'lifymon@gmail.com';   // you: admin + courier. Must match the Firestore rules.
+const SUPPORT_EMAIL = '';                    // shown in the footer if filled in
+const DELIVERY_FEE  = 5.99;                  // flat fee in euro, shown at checkout
+const KOR           = true;                  // true = small-business scheme (no BTW charged). Set false if you charge BTW
+const KOR_LIMIT     = 20000;                 // yearly turnover limit for the KOR
+const PAY_WINDOW_MS = 120000;                // restaurant has 2 minutes to send the payment link
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDERj9sTIfTFWegL1VBwwofz9Z0s5oZqS4",
+  authDomain: "dusty-roads-delivery.firebaseapp.com",
+  projectId: "dusty-roads-delivery",
+  storageBucket: "dusty-roads-delivery.firebasestorage.app",
+  messagingSenderId: "889505998890",
+  appId: "1:889505998890:web:971c9854da68bdfac9bb53"
+};
+/* ========================================================= */
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+const provider = new GoogleAuthProvider();
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const round2 = n => Math.round(n * 100) / 100;
+const ppName = v => String(v || '').trim().replace(/^https?:\/\//i, '').replace(/^(www\.)?paypal\.me\//i, '').split(/[\/?#]/)[0];
+const eur = n => '€' + round2(n).toFixed(2).replace('.', ',');
+const uid8 = () => Math.random().toString(36).slice(2, 8);
+const localDate = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const mapsLink = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a || '');
+const timeStr = ms => new Date(ms).toLocaleTimeString('nl-NL', { hour:'2-digit', minute:'2-digit' });
+const parsePrice = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? round2(n) : NaN; };
+const orderMs = o => (o.createdAt && o.createdAt.toMillis) ? o.createdAt.toMillis() : (o.placedAt || 0);
+const isHttps = u => { try { return new URL(u).protocol === 'https:' && u.length <= 500; } catch (e) { return false; } };
+
+const S = {
+  user: null, authReady: false,
+  restaurants: [], myOrders: [], ownerOrders: [], allOrders: [],
+  cart: { rid: null, items: {} },
+  adminTab: 'orders'
+};
+try { const c = JSON.parse(localStorage.getItem('dr_cart') || 'null'); if (c && c.items) S.cart = c; } catch (e) {}
+const drafts = {};
+try { const p = JSON.parse(localStorage.getItem('dr_profile') || '{}'); if (p.address) drafts.co_address = p.address; if (p.phone) drafts.co_phone = p.phone; } catch (e) {}
+const saveCart = () => { try { localStorage.setItem('dr_cart', JSON.stringify(S.cart)); } catch (e) {} };
+const val = (k, def) => (k in drafts ? drafts[k] : (def ?? ''));
+
+const isAdmin = () => !!S.user && S.user.email === ADMIN_EMAIL && S.user.verified;
+const myRestaurant = () => S.user ? S.restaurants.find(r => r.id === S.user.uid) : null;
+const isOpen = r => !!r.approved && ((r.forced && r.forcedDate === localDate()) ? r.forced === 'open' : !!r.open);
+const effStatus = o => (o.status === 'placed' && Date.now() - orderMs(o) > PAY_WINDOW_MS) ? 'expired' : o.status;
+const ACTIVE = ['placed', 'payment_sent', 'paid', 'ready', 'picked_up'];
+const isActive = o => ACTIVE.includes(effStatus(o));
+
+/* ---------- toast + sound ---------- */
+function toast(msg, kind) {
+  const el = document.createElement('div');
+  el.className = 't' + (kind === 'bad' ? ' bad' : '');
+  el.textContent = msg;
+  const box = document.getElementById('toast');
+  while (box.children.length >= 3) box.firstChild.remove();
+  box.appendChild(el);
+  setTimeout(() => el.remove(), kind === 'bad' ? 6000 : 3500);
+}
+let actx;
+function beep() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.resume) actx.resume();
+    [0, 0.3].forEach(t => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.15;
+      o.connect(g); g.connect(actx.destination);
+      o.start(actx.currentTime + t); o.stop(actx.currentTime + t + 0.2);
+    });
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  } catch (e) {}
+}
+document.addEventListener('click', () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.resume) actx.resume(); } catch (e) {} }, { once: true });
+const friendly = err => err && err.code === 'permission-denied' ? 'Not allowed. Please sign in again, or check the Firestore rules.' : (err && err.message) || 'Something went wrong';
+
+/* ---------- live data ---------- */
+const subs = {};
+const seen = { owner: null, admin: null };
+function watch(key, q, onData) {
+  if (subs[key]) subs[key]();
+  subs[key] = onSnapshot(q, snap => {
+    onData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    scheduleRender();
+  }, err => { console.error(key, err); toast('Could not load ' + key + ' (' + (err.code || 'error') + ')', 'bad'); });
+}
+function unwatch(key) { if (subs[key]) { subs[key](); delete subs[key]; } }
+const sortNew = a => a.sort((x, y) => orderMs(y) - orderMs(x));
+
+function startRestaurantWatch() {
+  watch('restaurants', collection(db, 'restaurants'), a => { S.restaurants = a; });
+}
+function startUserWatches() {
+  const u = S.user;
+  ['mine', 'owner', 'all'].forEach(unwatch);
+  S.myOrders = []; S.ownerOrders = []; S.allOrders = [];
+  seen.owner = null; seen.admin = null;
+  if (!u) return;
+  watch('mine', query(collection(db, 'orders'), where('customerUid', '==', u.uid)), a => { S.myOrders = sortNew(a); });
+  watch('owner', query(collection(db, 'orders'), where('ownerUid', '==', u.uid)), a => {
+    S.ownerOrders = sortNew(a);
+    const ids = new Set(a.filter(o => o.status === 'placed').map(o => o.id));
+    if (seen.owner) { for (const id of ids) if (!seen.owner.has(id)) { beep(); toast('🔔 New order!'); break; } }
+    seen.owner = new Set([...(seen.owner || []), ...ids]);
+  });
+  if (isAdmin()) {
+    watch('all', collection(db, 'orders'), a => {
+      S.allOrders = sortNew(a);
+      const ids = new Set(a.filter(o => o.status === 'paid').map(o => o.id));
+      if (seen.admin) { for (const id of ids) if (!seen.admin.has(id)) { beep(); toast('🛵 Paid order ready to deliver'); break; } }
+      seen.admin = new Set([...(seen.admin || []), ...ids]);
+    });
+  }
+}
+
+onAuthStateChanged(auth, u => {
+  S.user = u ? { uid: u.uid, email: u.email, name: u.displayName || 'Customer', verified: !!u.emailVerified } : null;
+  S.authReady = true;
+  startUserWatches();
+  scheduleRender();
+});
+startRestaurantWatch();
+
+/* ---------- rendering ---------- */
+let renderQueued = false;
+function scheduleRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); }
+window.addEventListener('hashchange', () => { window.scrollTo(0, 0); scheduleRender(); });
+
+const cartCount = () => Object.values(S.cart.items).reduce((a, b) => a + b, 0);
+const route = () => (location.hash || '#/').replace(/^#/, '');
+
+function header() {
+  const r = route();
+  const act = S.myOrders.filter(isActive).length;
+  const link = (href, label, extra) => `<a href="${href}" class="${(r === href.slice(1) || (href !== '#/' && r.startsWith(href.slice(1)))) ? 'on' : ''}">${label}${extra || ''}</a>`;
+  let h = `<header><a class="brand" href="#/">🛣️ Dusty Roads <span>Delivery</span></a><nav>`;
+  h += link('#/', 'Shops');
+  if (cartCount() > 0) h += link('#/cart', 'Cart', `<span class="badge">${cartCount()}</span>`);
+  if (S.user) h += link('#/orders', 'My orders', act ? `<span class="badge">${act}</span>` : '');
+  if (S.user) h += link('#/mine', 'My shop');
+  if (isAdmin()) h += link('#/admin', 'Admin');
+  h += S.user ? `<button data-act="signout">Sign out</button>` : `<button data-act="signin">Sign in</button>`;
+  return h + `</nav></header>`;
+}
+
+function footer() {
+  return `<footer>
+    ${SUPPORT_EMAIL ? `<p>Questions? <a href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a></p>` : ''}
+    ${KOR ? '<p>Delivery by Dusty Roads. Delivery fee exempt from BTW under the small-business scheme (art. 25 Wet OB).</p>' : ''}
+    <details><summary>Privacy</summary><p>We store your name, delivery address and phone number only to deliver your order. Shops see your name and order. Your courier sees your address and phone number.</p></details>
+    <details><summary>Use it like an app</summary><p>In your browser menu choose “Add to Home screen”.</p></details>
+  </footer>`;
+}
+
+function signInBlock(text) {
+  return `<div class="card center"><p>${esc(text)}</p><button class="btn" data-act="signin"><span class="g">G</span>Sign in with Google</button></div>`;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (!S.authReady) { app.innerHTML = '<div class="center">Loading…</div>'; return; }
+  // remember focus
+  const ae = document.activeElement;
+  const fk = ae && ae.dataset ? ae.dataset.draft : null;
+  const ss = fk && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
+  const scrollY = window.scrollY;
+
+  const r = route();
+  let body;
+  if (r === '/' || r === '') body = viewHome();
+  else if (r.startsWith('/r/')) body = viewRestaurant(decodeURIComponent(r.slice(3)));
+  else if (r === '/cart') body = viewCart();
+  else if (r === '/orders') body = viewMyOrders();
+  else if (r === '/mine') body = viewMine();
+  else if (r === '/admin') body = viewAdmin();
+  else body = viewHome();
+
+  app.innerHTML = header() + '<main>' + body + '</main>' + footer();
+  window.scrollTo(0, scrollY);
+  if (fk) {
+    const el = app.querySelector(`[data-draft="${CSS.escape(fk)}"]`);
+    if (el) { el.focus(); if (ss) { try { el.setSelectionRange(ss[0], ss[1]); } catch (e) {} } }
+  }
+  tick();
+}
+
+/* ----- home ----- */
+function viewHome() {
+  const list = S.restaurants.filter(r => r.approved);
+  let h = `<h1>Order from local shops</h1>`;
+  if (!list.length) h += `<div class="card center muted">No shops yet. Own a shop or restaurant? Sign in and open <b>My shop</b> to register.</div>`;
+  list.forEach(r => {
+    const open = isOpen(r);
+    h += `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/r/${encodeURIComponent(r.id)}">
+      <div class="row" style="border:0;padding:0"><b style="font-size:18px">${esc(r.name)}</b><span class="chip ${open ? 'open' : 'closed'}">${open ? 'Open' : 'Closed'}</span></div>
+      <div class="muted">${esc(r.description)}</div></a>`;
+  });
+  return h;
+}
+
+/* ----- restaurant menu ----- */
+function viewRestaurant(id) {
+  const r = S.restaurants.find(x => x.id === id);
+  if (!r || !r.approved) return `<div class="card center muted">Shop not found.</div><a class="btn ghost block" href="#/">Back</a>`;
+  const open = isOpen(r);
+  let h = `<a href="#/">← All shops</a><h1>${esc(r.name)} <span class="chip ${open ? 'open' : 'closed'}">${open ? 'Open' : 'Closed'}</span></h1>`;
+  h += `<p class="muted">${esc(r.description)}</p>`;
+  if (!open) h += `<div class="notice">This shop is closed right now. You can look at the menu but not order.</div>`;
+  h += `<div class="card">`;
+  const menu = r.menu || [];
+  if (!menu.length) h += `<div class="muted">The menu is empty.</div>`;
+  menu.forEach(it => {
+    const q = S.cart.rid === r.id ? (S.cart.items[it.id] || 0) : 0;
+    h += `<div class="row"><div><b>${esc(it.name)}</b><div class="muted">${eur(it.price)}</div></div>
+      <div class="qty">${q ? `<button data-act="dec" data-rid="${esc(r.id)}" data-id="${esc(it.id)}">−</button><b>${q}</b>` : ''}
+      <button ${open ? '' : 'disabled'} data-act="add" data-rid="${esc(r.id)}" data-id="${esc(it.id)}">+</button></div></div>`;
+  });
+  h += `</div>`;
+  if (S.cart.rid === r.id && cartCount() > 0) {
+    const sub = cartLines(r).reduce((a, l) => a + l.price * l.qty, 0);
+    h += `<div class="cartbar"><a class="btn block" href="#/cart">View cart (${cartCount()}) · ${eur(sub)}</a></div>`;
+  }
+  return h;
+}
+
+/* ----- cart + checkout ----- */
+function cartLines(r) {
+  if (!r) return [];
+  return Object.entries(S.cart.items).map(([id, q]) => {
+    const it = (r.menu || []).find(m => m.id === id);
+    return it && q > 0 ? { id, name: it.name, price: it.price, qty: q } : null;
+  }).filter(Boolean);
+}
+function viewCart() {
+  const r = S.restaurants.find(x => x.id === S.cart.rid);
+  const lines = cartLines(r);
+  if (!r || !lines.length) return `<h1>Your cart</h1><div class="card center muted">Your cart is empty.</div><a class="btn block" href="#/">Browse shops</a>`;
+  const open = isOpen(r);
+  const sub = round2(lines.reduce((a, l) => a + l.price * l.qty, 0));
+  const total = round2(sub + DELIVERY_FEE);
+  let h = `<h1>Your order from ${esc(r.name)}</h1>`;
+  if (!open) h += `<div class="notice bad">This shop is closed right now, so you can't place the order.</div>`;
+  h += `<div class="card">`;
+  lines.forEach(l => {
+    h += `<div class="row"><div><b>${esc(l.name)}</b><div class="muted">${eur(l.price)} each</div></div>
+      <div class="qty"><button data-act="dec" data-rid="${esc(r.id)}" data-id="${esc(l.id)}">−</button><b>${l.qty}</b><button data-act="add" data-rid="${esc(r.id)}" data-id="${esc(l.id)}">+</button></div></div>`;
+  });
+  h += `<div class="total"><span>Food</span><span>${eur(sub)}</span></div>
+        <div class="total"><span>Delivery fee${KOR ? ' <span class="muted">(no BTW, KOR)</span>' : ''}</span><span>${eur(DELIVERY_FEE)}</span></div>
+        <div class="total big"><span>Total</span><span>${eur(total)}</span></div></div>`;
+  h += `<div class="card"><b>Delivery details</b>
+    <label>Address (street, number, town)</label><input data-draft="co_address" value="${esc(val('co_address'))}" autocomplete="street-address">
+    <label>Phone number</label><input data-draft="co_phone" type="tel" value="${esc(val('co_phone'))}" autocomplete="tel">
+    <label>Note for the shop or courier (optional)</label><textarea data-draft="co_note" maxlength="300">${esc(val('co_note'))}</textarea></div>`;
+  h += `<div class="notice">How it works: after you order, the shop has 2 minutes to send you a payment link. Pay it, and they start preparing your order.</div>`;
+  h += S.user ? `<button class="btn block" data-act="place" ${open ? '' : 'disabled'}>Place order · ${eur(total)}</button>` : signInBlock('Sign in with Google to place your order.');
+  return h;
+}
+
+/* ----- order cards ----- */
+function itemsHtml(o) { return `<ul class="items">${(o.items || []).map(i => `<li>${i.qty}× ${esc(i.name)}</li>`).join('')}</ul>`; }
+function cd(o) { return `<span class="cd" data-cd="${orderMs(o) + PAY_WINDOW_MS}">--:--</span>`; }
+
+const CUSTOMER_TEXT = {
+  paid: ['Paid ✓ The shop is preparing your order.', 'wait'],
+  ready: ['Your order is ready and the courier is picking it up.', 'wait'],
+  picked_up: ['On the way to you 🚴', 'wait'],
+  delivered: ['Delivered ✓ Enjoy!', 'open'],
+  declined: ['The shop declined this order. Nothing was charged.', 'closed'],
+  cancelled: ['Cancelled.', 'closed'],
+  expired: ["The shop didn't send a payment link in time. Nothing was charged.", 'closed']
+};
+
+function customerOrderCard(o) {
+  const st = effStatus(o);
+  let h = `<div class="card"><div class="row" style="border:0;padding:0"><b>${esc(o.restaurantName)}</b><span class="muted">${timeStr(orderMs(o))} · ${eur(o.total)}</span></div>${itemsHtml(o)}`;
+  if (st === 'placed') {
+    h += `<div class="notice">Waiting for ${esc(o.restaurantName)} to send your payment link… ${cd(o)}</div>
+      <div class="btns"><button class="btn danger small" data-act="cancel" data-id="${esc(o.id)}">Cancel order</button></div>`;
+  } else if (st === 'payment_sent') {
+    h += `<div class="notice good">Your payment link is ready. The shop starts preparing your order once your payment arrives.</div>
+      <a class="btn block" href="${esc(o.paymentLink)}" target="_blank" rel="noopener noreferrer">Pay ${eur(o.total)} now</a>
+      <div class="btns"><button class="btn danger small" data-act="cancel" data-id="${esc(o.id)}">Cancel order</button></div>`;
+  } else {
+    const [t, c] = CUSTOMER_TEXT[st] || [st, 'wait'];
+    h += `<p><span class="chip ${c}">${esc(t)}</span></p>`;
+    if (st === 'expired') h += `<div class="btns"><button class="btn ghost small" data-act="cancel" data-id="${esc(o.id)}">Remove</button></div>`;
+  }
+  return h + `</div>`;
+}
+
+function viewMyOrders() {
+  if (!S.user) return `<h1>My orders</h1>` + signInBlock('Sign in to see your orders.');
+  const act = S.myOrders.filter(isActive), past = S.myOrders.filter(o => !isActive(o) && o.status !== 'cancelled');
+  let h = `<h1>My orders</h1>`;
+  if (!S.myOrders.length) h += `<div class="card center muted">No orders yet.</div>`;
+  act.forEach(o => h += customerOrderCard(o));
+  if (past.length) { h += `<h2>Earlier</h2>`; past.slice(0, 20).forEach(o => h += customerOrderCard(o)); }
+  return h;
+}
+
+/* ----- restaurant owner ----- */
+function viewMine() {
+  if (!S.user) return `<h1>My shop</h1>` + signInBlock('Sign in to register or manage your shop.');
+  const r = myRestaurant();
+  if (!r) {
+    return `<h1>Register your shop</h1>
+      <div class="card"><p class="muted">Fill this in. You can start taking orders once approved.</p>
+      <label>Shop name</label><input data-draft="reg_name" maxlength="80" value="${esc(val('reg_name'))}">
+      <label>Address</label><input data-draft="reg_address" maxlength="200" value="${esc(val('reg_address'))}">
+      <label>Phone</label><input data-draft="reg_phone" type="tel" maxlength="30" value="${esc(val('reg_phone'))}">
+      <label>Short description</label><textarea data-draft="reg_desc" maxlength="300">${esc(val('reg_desc'))}</textarea>
+      <div class="btns"><button class="btn" data-act="register">Register</button></div></div>`;
+  }
+  let h = `<h1>${esc(r.name)}</h1>`;
+  if (!r.approved) h += `<div class="notice">Waiting for approval. You can set up your menu now, and customers see you once you're approved.</div>`;
+  const open = isOpen(r);
+  h += `<div class="card"><div class="row" style="border:0;padding:0"><div><b>Status:</b> <span class="chip ${open ? 'open' : 'closed'}">${open ? 'Open' : 'Closed'}</span>
+    ${(r.forced && r.forcedDate === localDate()) ? `<div class="muted">Set to ${esc(r.forced)} today by admin</div>` : ''}</div>
+    <button class="btn ${r.open ? 'danger' : ''}" data-act="toggleopen">${r.open ? 'Close shop' : 'Open shop'}</button></div></div>`;
+
+  const mine = S.ownerOrders;
+  const act = mine.filter(isActive);
+  h += `<h2>Orders${act.length ? `<span class="badge">${act.length}</span>` : ''}</h2>`;
+  if (!act.length) h += `<div class="card muted center">No active orders. Keep this page open to hear new orders.</div>`;
+  act.forEach(o => h += ownerOrderCard(o));
+
+  h += `<h2>Menu</h2><div class="card">`;
+  (r.menu || []).forEach(it => {
+    h += `<div class="grid2" style="margin-bottom:8px"><input data-draft="mn_${esc(it.id)}" maxlength="80" value="${esc(val('mn_' + it.id, it.name))}"><input data-draft="mp_${esc(it.id)}" inputmode="decimal" value="${esc(val('mp_' + it.id, Number(it.price).toFixed(2).replace('.', ',')))}"></div>
+      <div class="btns" style="margin:0 0 12px"><button class="btn small" data-act="menusave" data-id="${esc(it.id)}">Save</button><button class="btn danger small" data-act="menudel" data-id="${esc(it.id)}">Delete</button></div>`;
+  });
+  h += `<b>Add an item</b><div class="grid2" style="margin-top:8px"><input data-draft="new_name" maxlength="80" placeholder="Name" value="${esc(val('new_name'))}"><input data-draft="new_price" inputmode="decimal" placeholder="Price" value="${esc(val('new_price'))}"></div>
+    <div class="btns"><button class="btn" data-act="menuadd">Add to menu</button></div></div>`;
+
+  h += `<h2>Shop details</h2><div class="card">
+    <label>Name</label><input data-draft="prof_name" maxlength="80" value="${esc(val('prof_name', r.name))}">
+    <label>Address</label><input data-draft="prof_address" maxlength="200" value="${esc(val('prof_address', r.address))}">
+    <label>Phone</label><input data-draft="prof_phone" type="tel" maxlength="30" value="${esc(val('prof_phone', r.phone))}">
+    <label>Description</label><textarea data-draft="prof_desc" maxlength="300">${esc(val('prof_desc', r.description))}</textarea>
+    <label>PayPal.me name (optional)</label><input data-draft="prof_paypal" maxlength="60" placeholder="e.g. mijnwinkel" value="${esc(val('prof_paypal', r.paypalMe || ''))}">
+    <div class="muted">With this saved, each order gets a one-tap "Send PayPal link" button with the exact total filled in.</div>
+    <div class="btns"><button class="btn" data-act="profsave">Save details</button></div></div>`;
+  return h;
+}
+
+function ownerOrderCard(o) {
+  const st = effStatus(o);
+  let h = `<div class="card"><div class="row" style="border:0;padding:0"><b>${esc(o.customerName)}</b><span class="muted">${timeStr(orderMs(o))} · ${eur(o.total)}</span></div>${itemsHtml(o)}`;
+  if (o.note) h += `<p class="muted">Note: ${esc(o.note)}</p>`;
+  const id = esc(o.id);
+  if (st === 'placed') {
+    h += `<div class="notice">Send the customer a payment link for <b>${eur(o.total)}</b> within ${cd(o)}</div>
+      <label>Payment link (https://…)</label><input data-draft="link_${id}" inputmode="url" value="${esc(val('link_' + o.id))}">
+      ${(myRestaurant() || {}).paypalMe ? `<div class="btns"><button class="btn" data-act="sendpaypal" data-id="${id}">Send PayPal link · ${eur(o.total)}</button></div><div class="muted">or paste another link:</div>` : ''}
+      <div class="btns"><button class="btn ${(myRestaurant() || {}).paypalMe ? 'ghost' : ''}" data-act="sendlink" data-id="${id}">Send payment link</button><button class="btn danger" data-act="decline" data-id="${id}">Decline</button></div>`;
+  } else if (st === 'payment_sent') {
+    h += `<p><span class="chip wait">Waiting for payment</span></p><p class="muted">Check your payment account. When the money is in, confirm below.</p>
+      <div class="btns"><button class="btn" data-act="markpaid" data-id="${id}">Payment received · start preparing</button><button class="btn danger small" data-act="ownercancel" data-id="${id}">Cancel</button></div>`;
+  } else if (st === 'paid') {
+    h += `<p><span class="chip open">Paid · prepare it</span></p><div class="btns"><button class="btn" data-act="markready" data-id="${id}">Ready for pickup</button></div>`;
+  } else if (st === 'ready') {
+    h += `<p><span class="chip wait">Ready · courier is coming</span></p>`;
+  } else if (st === 'picked_up') {
+    h += `<p><span class="chip wait">Picked up by courier</span></p>`;
+  }
+  return h + `</div>`;
+}
+
+/* ----- admin / courier ----- */
+function viewAdmin() {
+  if (!isAdmin()) return `<h1>Admin</h1><div class="card center muted">Admins only.</div>`;
+  let h = `<h1>Admin</h1><div class="tabs"><button class="btn ${S.adminTab === 'orders' ? '' : 'ghost'}" data-act="tab" data-id="orders">Deliveries</button><button class="btn ${S.adminTab === 'restaurants' ? '' : 'ghost'}" data-act="tab" data-id="restaurants">Shops</button><button class="btn ${S.adminTab === 'books' ? '' : 'ghost'}" data-act="tab" data-id="books">Books</button></div>`;
+  if (S.adminTab === 'books') return h + viewBooks();
+  if (S.adminTab === 'restaurants') {
+    S.restaurants.forEach(r => {
+      const open = isOpen(r);
+      const f = (r.forced && r.forcedDate === localDate()) ? r.forced : '';
+      h += `<div class="card"><div class="row" style="border:0;padding:0"><b>${esc(r.name)}</b><span class="chip ${r.approved ? (open ? 'open' : 'closed') : 'wait'}">${r.approved ? (open ? 'Open' : 'Closed') : 'Pending'}</span></div>
+        <div class="muted">${esc(r.address)} · ${esc(r.phone)}</div>
+        <div class="btns"><button class="btn ${r.approved ? 'danger' : ''} small" data-act="approve" data-id="${esc(r.id)}">${r.approved ? 'Unapprove' : 'Approve'}</button></div>
+        <label>Today's override</label><div class="btns" style="margin-top:0">
+        <button class="btn small ${f === '' ? '' : 'ghost'}" data-act="force" data-id="${esc(r.id)}" data-v="">Auto</button>
+        <button class="btn small ${f === 'open' ? '' : 'ghost'}" data-act="force" data-id="${esc(r.id)}" data-v="open">Open today</button>
+        <button class="btn small ${f === 'closed' ? '' : 'ghost'}" data-act="force" data-id="${esc(r.id)}" data-v="closed">Closed today</button></div></div>`;
+    });
+    if (!S.restaurants.length) h += `<div class="card center muted">No shops registered yet.</div>`;
+    return h;
+  }
+  const act = S.allOrders.filter(isActive);
+  const deliver = act.filter(o => ['paid', 'ready', 'picked_up'].includes(o.status));
+  const incoming = act.filter(o => ['placed', 'payment_sent'].includes(effStatus(o)));
+  if (!deliver.length) h += `<div class="card center muted">No deliveries right now.</div>`;
+  deliver.forEach(o => {
+    const id = esc(o.id);
+    h += `<div class="card"><div class="row" style="border:0;padding:0"><b>${esc(o.restaurantName)}</b><span class="chip ${o.status === 'paid' ? 'wait' : o.status === 'ready' ? 'open' : 'wait'}">${o.status === 'paid' ? 'Preparing' : o.status === 'ready' ? 'Ready to pick up' : 'On the way'}</span></div>
+      ${itemsHtml(o)}
+      <p><b>Pickup:</b> ${esc(o.restaurantAddress)} · ${esc(o.restaurantPhone)}<br><a href="${mapsLink(o.restaurantAddress)}" target="_blank" rel="noopener noreferrer">Open in Maps</a></p>
+      <p><b>Deliver to:</b> ${esc(o.customerName)}, ${esc(o.address)}<br><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · <a href="${mapsLink(o.address)}" target="_blank" rel="noopener noreferrer">Open in Maps</a></p>
+      ${o.note ? `<p class="muted">Note: ${esc(o.note)}</p>` : ''}
+      <div class="btns">${o.status === 'ready' ? `<button class="btn" data-act="pickedup" data-id="${id}">Picked up</button>` : ''}${o.status === 'picked_up' ? `<button class="btn" data-act="delivered" data-id="${id}">Delivered</button>` : ''}<button class="btn danger small" data-act="admincancel" data-id="${id}">Cancel</button></div></div>`;
+  });
+  if (incoming.length) h += `<h2>Incoming (not paid yet): ${incoming.length}</h2>` + incoming.map(o => `<div class="card muted">${esc(o.restaurantName)} · ${esc(o.customerName)} · ${eur(o.total)} · ${effStatus(o) === 'placed' ? 'waiting for payment link' : 'waiting for payment'}</div>`).join('');
+  return h;
+}
+
+function deliveredList() { return S.allOrders.filter(o => o.status === 'delivered').sort((a, b) => orderMs(b) - orderMs(a)); }
+const ymd = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+function viewBooks() {
+  const year = new Date().getFullYear();
+  const all = deliveredList();
+  const thisYear = all.filter(o => new Date(orderMs(o)).getFullYear() === year);
+  const fees = round2(thisYear.reduce((t, o) => t + Number(o.fee || 0), 0));
+  const pct = Math.min(100, Math.round(fees / KOR_LIMIT * 100));
+  let h = `<div class="card"><b>${year}: delivery fees earned</b>
+    <div class="total big"><span>${thisYear.length} deliveries</span><span>${eur(fees)}</span></div>
+    ${KOR ? `<div class="muted">KOR limit ${eur(KOR_LIMIT)} per year: ${pct}% used. Your other business income counts too.</div>` : ''}
+    <div class="btns"><button class="btn" data-act="exportcsv">Download CSV (all years)</button></div></div>`;
+  if (!all.length) h += `<div class="card center muted">No delivered orders yet.</div>`;
+  all.slice(0, 50).forEach(o => { h += `<div class="card muted">${ymd(orderMs(o))} · ${esc(o.restaurantName)} · fee ${eur(o.fee)} · order ${eur(o.total)}</div>`; });
+  return h;
+}
+
+/* ---------- live countdowns ---------- */
+function tick() {
+  let expired = false;
+  document.querySelectorAll('.cd').forEach(el => {
+    const left = Number(el.dataset.cd) - Date.now();
+    if (left <= 0) { el.textContent = '0:00'; expired = true; }
+    else { const s = Math.ceil(left / 1000); el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  });
+  return expired;
+}
+setInterval(() => { if (tick()) scheduleRender(); }, 1000);
+
+/* ---------- inputs ---------- */
+document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.draft; if (k) drafts[k] = e.target.value; });
+
+/* ---------- actions ---------- */
+const orderRef = id => doc(db, 'orders', id);
+const restRef = id => doc(db, 'restaurants', id);
+const need = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+async function setOrder(id, data) { await updateDoc(orderRef(id), { ...data, updatedAt: serverTimestamp() }); }
+function clearDrafts(prefix) { Object.keys(drafts).forEach(k => { if (k.startsWith(prefix)) delete drafts[k]; }); }
+
+const actions = {
+  async signin() { await signInWithPopup(auth, provider); },
+  async signout() { await signOut(auth); location.hash = '#/'; },
+  tab(id) { S.adminTab = id; scheduleRender(); },
+  exportcsv() {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['date', 'order_id', 'shop', 'customer', 'food_eur', 'delivery_fee_eur', 'total_eur']];
+    deliveredList().slice().reverse().forEach(o => rows.push([ymd(orderMs(o)), o.id, o.restaurantName, o.customerName, Number(o.subtotal || 0).toFixed(2), Number(o.fee || 0).toFixed(2), Number(o.total || 0).toFixed(2)]));
+    const csv = '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'dusty-roads-deliveries-' + localDate() + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('CSV downloaded');
+  },
+
+  add(id, b) {
+    const rid = b.dataset.rid;
+    if (S.cart.rid !== rid) { S.cart = { rid, items: {} }; }
+    S.cart.items[id] = (S.cart.items[id] || 0) + 1;
+    saveCart(); scheduleRender();
+  },
+  dec(id, b) {
+    if (S.cart.rid !== b.dataset.rid) return;
+    S.cart.items[id] = (S.cart.items[id] || 0) - 1;
+    if (S.cart.items[id] <= 0) delete S.cart.items[id];
+    if (!cartCount()) S.cart = { rid: null, items: {} };
+    saveCart(); scheduleRender();
+  },
+
+  async place() {
+    need(S.user, 'Please sign in first');
+    const r = S.restaurants.find(x => x.id === S.cart.rid);
+    need(r && isOpen(r), 'This shop is closed right now');
+    const lines = cartLines(r);
+    need(lines.length, 'Your cart is empty');
+    const address = (drafts.co_address || '').trim(), phone = (drafts.co_phone || '').trim(), note = (drafts.co_note || '').trim();
+    need(address.length >= 5, 'Please enter your delivery address');
+    need(phone.length >= 6, 'Please enter your phone number');
+    const subtotal = round2(lines.reduce((a, l) => a + l.price * l.qty, 0));
+    await addDoc(collection(db, 'orders'), {
+      customerUid: S.user.uid, customerName: S.user.name.slice(0, 80),
+      ownerUid: r.id, restaurantId: r.id, restaurantName: r.name, restaurantAddress: r.address, restaurantPhone: r.phone,
+      items: lines.map(l => ({ name: l.name, price: l.price, qty: l.qty })),
+      subtotal, fee: DELIVERY_FEE, total: round2(subtotal + DELIVERY_FEE),
+      address, phone, note, status: 'placed', createdAt: serverTimestamp(), placedAt: Date.now()
+    });
+    try { localStorage.setItem('dr_profile', JSON.stringify({ address, phone })); } catch (e) {}
+    S.cart = { rid: null, items: {} }; saveCart(); delete drafts.co_note;
+    location.hash = '#/orders';
+    toast('Order placed! The shop has 2 minutes to send your payment link.');
+  },
+  async cancel(id) { await setOrder(id, { status: 'cancelled' }); toast('Order cancelled'); },
+
+  async register() {
+    need(S.user, 'Please sign in first');
+    const name = (drafts.reg_name || '').trim(), address = (drafts.reg_address || '').trim(), phone = (drafts.reg_phone || '').trim(), description = (drafts.reg_desc || '').trim();
+    need(name && address && phone, 'Please fill in name, address and phone');
+    await setDoc(restRef(S.user.uid), { ownerUid: S.user.uid, name, address, phone, description, open: false, approved: false, forced: '', forcedDate: '', menu: [], createdAt: serverTimestamp() });
+    clearDrafts('reg_');
+    toast('Registered! Waiting for approval.');
+  },
+  async profsave() {
+    const r = myRestaurant(); need(r, 'No shop');
+    const name = val('prof_name', r.name).trim(), address = val('prof_address', r.address).trim(), phone = val('prof_phone', r.phone).trim(), description = val('prof_desc', r.description).trim();
+    need(name && address && phone, 'Name, address and phone are required');
+    const paypalMe = ppName(val('prof_paypal', r.paypalMe || ''));
+    need(paypalMe === '' || /^[A-Za-z0-9._-]{1,40}$/.test(paypalMe), 'PayPal.me name can only have letters, numbers . _ -');
+    await updateDoc(restRef(r.id), { name, address, phone, description, paypalMe });
+    clearDrafts('prof_'); toast('Saved');
+  },
+  async toggleopen() { const r = myRestaurant(); need(r, 'No shop'); await updateDoc(restRef(r.id), { open: !r.open }); },
+  async menuadd() {
+    const r = myRestaurant(); need(r, 'No shop');
+    const name = (drafts.new_name || '').trim(), price = parsePrice(drafts.new_price);
+    need(name, 'Enter an item name'); need(price > 0 && price <= 500, 'Enter a price, like 8,50');
+    need((r.menu || []).length < 60, 'Menu is full (60 items)');
+    await updateDoc(restRef(r.id), { menu: [...(r.menu || []), { id: uid8(), name, price }] });
+    clearDrafts('new_'); toast('Added');
+  },
+  async menusave(id) {
+    const r = myRestaurant(); need(r, 'No shop');
+    const it = (r.menu || []).find(m => m.id === id); need(it, 'Item not found');
+    const name = val('mn_' + id, it.name).trim(), price = parsePrice(val('mp_' + id, String(it.price)));
+    need(name, 'Enter an item name'); need(price > 0 && price <= 500, 'Enter a valid price');
+    await updateDoc(restRef(r.id), { menu: r.menu.map(m => m.id === id ? { id, name, price } : m) });
+    delete drafts['mn_' + id]; delete drafts['mp_' + id]; toast('Saved');
+  },
+  async menudel(id) {
+    const r = myRestaurant(); need(r, 'No shop');
+    await updateDoc(restRef(r.id), { menu: (r.menu || []).filter(m => m.id !== id) });
+    toast('Deleted');
+  },
+
+  async sendlink(id) {
+    const link = (drafts['link_' + id] || '').trim();
+    need(isHttps(link), 'Paste a full payment link that starts with https://');
+    await setOrder(id, { status: 'payment_sent', paymentLink: link });
+    delete drafts['link_' + id]; toast('Payment link sent');
+  },
+  async sendpaypal(id) {
+    const r = myRestaurant(), o = S.ownerOrders.find(x => x.id === id);
+    need(r && r.paypalMe && o, 'Save your PayPal.me name in Shop details first');
+    await setOrder(id, { status: 'payment_sent', paymentLink: 'https://www.paypal.me/' + r.paypalMe + '/' + round2(o.total).toFixed(2) + 'EUR' });
+    toast('PayPal link sent');
+  },
+  async decline(id) { await setOrder(id, { status: 'declined' }); },
+  async markpaid(id) { await setOrder(id, { status: 'paid', paidAt: Date.now() }); toast('Marked as paid. Time to prepare!'); },
+  async markready(id) { await setOrder(id, { status: 'ready' }); toast('Courier notified'); },
+  async ownercancel(id) { await setOrder(id, { status: 'cancelled' }); },
+
+  async approve(id) { const r = S.restaurants.find(x => x.id === id); await updateDoc(restRef(id), { approved: !r.approved }); },
+  async force(id, b) { const v = b.dataset.v || ''; await updateDoc(restRef(id), { forced: v, forcedDate: v ? localDate() : '' }); },
+  async pickedup(id) { await setOrder(id, { status: 'picked_up' }); },
+  async delivered(id) { await setOrder(id, { status: 'delivered' }); toast('Delivered ✓'); },
+  async admincancel(id) { await setOrder(id, { status: 'cancelled' }); }
+};
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const fn = actions[b.dataset.act];
+  if (!fn) return;
+  try { await fn(b.dataset.id, b); }
+  catch (err) { console.error(err); if (err && err.code === 'auth/popup-closed-by-user') return; toast(friendly(err), 'bad'); }
+});
+
+window.__dr = { S, drafts, actions };   // handy for debugging
+</script>
+</body>
+</html>
