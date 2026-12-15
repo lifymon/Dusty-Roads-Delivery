@@ -49,6 +49,28 @@
   .qty button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:20px;cursor:pointer}
   .total{display:flex;justify-content:space-between;padding:4px 0}
   .total.big{font-weight:800;font-size:18px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+  .alert{position:sticky;top:0;z-index:50;display:flex;gap:14px;align-items:center;padding:14px 16px;margin:0 0 12px;border-radius:0 0 18px 18px;color:#fff;text-decoration:none;font-size:18px;line-height:1.25;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .alert b{font-size:24px;letter-spacing:.02em}
+  .alert.new{background:#c8341f;animation:__flash .8s infinite alternate}
+  .alert.paying{background:#1f6f4a}
+  .alert.cook{background:#2a5db0}
+  .alert.pay{background:#b8561a;animation:__flash2 .9s infinite alternate}
+  .alert.pay .ico{animation:__buzz .22s infinite}
+  .alert.go{background:#1f8a4a;animation:__flash3 .8s infinite alternate}
+  .alert.go .ico{animation:__ring .5s infinite}
+  .alert.calm{background:#3a3128}
+  @keyframes __flash2{from{background:#b8561a}to{background:#e8892b}}
+  @keyframes __flash3{from{background:#1f8a4a}to{background:#35b563}}
+  .alert.cook .ico{animation:__ring 1.2s infinite}
+  .alert .ico{font-size:46px;line-height:1}
+  .alert.new .ico{animation:__ring .45s infinite}
+  .alert.paying .ico{animation:__buzz .22s infinite}
+  .alert .cd{font-weight:800;font-size:28px;font-variant-numeric:tabular-nums}
+  .alert .bar{height:9px;background:rgba(255,255,255,.3);border-radius:6px;overflow:hidden;margin-top:8px}
+  .alert .bar i{display:block;height:100%;background:#fff;width:100%}
+  @keyframes __flash{from{background:#c8341f}to{background:#ff8f1f}}
+  @keyframes __ring{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(20deg)}}
+  @keyframes __buzz{0%,100%{transform:translateX(-3px)}50%{transform:translateX(3px)}}
   .notice{padding:12px;border-radius:12px;background:#3a2f1f;border:1px solid var(--warn);color:#f1e0a8;margin-bottom:12px}
   .notice.bad{background:#3b2220;border-color:var(--bad);color:#f3c4bc}
   .notice.good{background:#22351f;border-color:var(--good);color:#cfe8cc}
@@ -85,6 +107,7 @@ const DELIVERY_FEE  = 9.99;                  // flat fee in euro, shown at check
 const MIN_ORDER     = 15;                    // minimum food total in euro
 const KOR           = true;                  // true = small-business scheme (no BTW charged). Set false if you charge BTW
 const KOR_LIMIT     = 20000;                 // yearly turnover limit for the KOR
+const COURIER_PAYPAL = '';                   // your PayPal.me name: shops pay your delivery fee here after the customer paid. Empty = feature off
 const PAY_WINDOW_MS = 120000;                // restaurant has 2 minutes to send the payment link
 
 const firebaseConfig = {
@@ -105,6 +128,8 @@ const provider = new GoogleAuthProvider();
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const round2 = n => Math.round(n * 100) / 100;
+const csvQ = v => { let t = String(v == null ? '' : v); if (/^[=+@\t\r]/.test(t) || /^-[^0-9.]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+const courierLink = o => COURIER_PAYPAL ? 'https://www.paypal.me/' + COURIER_PAYPAL + '/' + round2(o.fee).toFixed(2) + 'EUR' : '';
 const ppName = v => String(v || '').trim().replace(/^https?:\/\//i, '').replace(/^(www\.)?paypal\.me\//i, '').split(/[\/?#]/)[0];
 const eur = n => '€' + round2(n).toFixed(2).replace('.', ',');
 const uid8 = () => Math.random().toString(36).slice(2, 8);
@@ -117,9 +142,10 @@ const isHttps = u => { try { return new URL(u).protocol === 'https:' && u.length
 
 const S = {
   user: null, authReady: false,
-  restaurants: [], myOrders: [], ownerOrders: [], allOrders: [],
+  restaurants: [], myOrders: [], ownerOrders: [], allOrders: [], reports: [], reportFor: null,
   cart: { rid: null, items: {} },
-  adminTab: 'orders'
+  adminTab: 'orders',
+  helpTab: 'customer'
 };
 try { const c = JSON.parse(localStorage.getItem('dr_cart') || 'null'); if (c && c.items) S.cart = c; } catch (e) {}
 const drafts = {};
@@ -163,7 +189,7 @@ const friendly = err => err && err.code === 'permission-denied' ? 'Not allowed. 
 
 /* ---------- live data ---------- */
 const subs = {};
-const seen = { owner: null, admin: null };
+const seen = { owner: null, admin: null, adminReady: null, cust: null };
 function watch(key, q, onData) {
   if (subs[key]) subs[key]();
   subs[key] = onSnapshot(q, snap => {
@@ -179,23 +205,32 @@ function startRestaurantWatch() {
 }
 function startUserWatches() {
   const u = S.user;
-  ['mine', 'owner', 'all'].forEach(unwatch);
-  S.myOrders = []; S.ownerOrders = []; S.allOrders = [];
-  seen.owner = null; seen.admin = null;
+  ['mine', 'owner', 'all', 'reports'].forEach(unwatch);
+  S.myOrders = []; S.ownerOrders = []; S.allOrders = []; S.reports = []; S.reportFor = null;
+  seen.owner = null; seen.admin = null; seen.adminReady = null; seen.cust = null;
   if (!u) return;
-  watch('mine', query(collection(db, 'orders'), where('customerUid', '==', u.uid)), a => { S.myOrders = sortNew(a); });
+  watch('mine', query(collection(db, 'orders'), where('customerUid', '==', u.uid)), a => {
+    S.myOrders = sortNew(a);
+    const ids = new Set(a.filter(o => o.status === 'payment_sent').map(o => o.id));
+    if (seen.cust) { for (const id of ids) if (!seen.cust.has(id)) { beep(); toast('💳 Your payment link is ready'); break; } }
+    seen.cust = new Set([...(seen.cust || []), ...ids]);
+  });
   watch('owner', query(collection(db, 'orders'), where('ownerUid', '==', u.uid)), a => {
     S.ownerOrders = sortNew(a);
     const ids = new Set(a.filter(o => o.status === 'placed').map(o => o.id));
     if (seen.owner) { for (const id of ids) if (!seen.owner.has(id)) { beep(); toast('🔔 New order!'); break; } }
     seen.owner = new Set([...(seen.owner || []), ...ids]);
   });
+  watch('reports', isAdmin() ? collection(db, 'reports') : query(collection(db, 'reports'), where('reporterUid', '==', u.uid)), a => { S.reports = a.sort((x, y) => orderMs(y) - orderMs(x)); });
   if (isAdmin()) {
     watch('all', collection(db, 'orders'), a => {
       S.allOrders = sortNew(a);
       const ids = new Set(a.filter(o => o.status === 'paid').map(o => o.id));
       if (seen.admin) { for (const id of ids) if (!seen.admin.has(id)) { beep(); toast('🛵 Paid order ready to deliver'); break; } }
       seen.admin = new Set([...(seen.admin || []), ...ids]);
+      const rids = new Set(a.filter(o => o.status === 'ready').map(o => o.id));
+      if (seen.adminReady) { for (const id of rids) if (!seen.adminReady.has(id)) { beep(); toast('📦 Order ready for pickup'); break; } }
+      seen.adminReady = new Set([...(seen.adminReady || []), ...rids]);
     });
   }
 }
@@ -222,6 +257,7 @@ function header() {
   const link = (href, label, extra) => `<a href="${href}" class="${(r === href.slice(1) || (href !== '#/' && r.startsWith(href.slice(1)))) ? 'on' : ''}">${label}${extra || ''}</a>`;
   let h = `<header><a class="brand" href="#/">🛣️ Dusty Roads <span>Delivery</span></a><nav>`;
   h += link('#/', 'Shops');
+  h += link('#/help', 'How it works');
   if (cartCount() > 0) h += link('#/cart', 'Cart', `<span class="badge">${cartCount()}</span>`);
   if (S.user) h += link('#/orders', 'My orders', act ? `<span class="badge">${act}</span>` : '');
   if (S.user) h += link('#/mine', 'My shop');
@@ -243,6 +279,56 @@ function signInBlock(text) {
   return `<div class="card center"><p>${esc(text)}</p><button class="btn" data-act="signin"><span class="g">G</span>Sign in with Google</button></div>`;
 }
 
+function shopAlert() {
+  if (!S.user || !myRestaurant()) return '';
+  const placed = S.ownerOrders.filter(o => effStatus(o) === 'placed');
+  const paying = S.ownerOrders.filter(o => o.status === 'payment_sent');
+  if (placed.length) {
+    const o = placed.reduce((a, b) => orderMs(a) <= orderMs(b) ? a : b);
+    return `<a class="alert new" href="#/mine"><span class="ico">🔔</span><div style="flex:1"><b>NEW ORDER${placed.length > 1 ? 'S (' + placed.length + ')' : ''}!</b><div>Send the payment link within ${cd(o)}</div><div class="bar"><i data-bar="${orderMs(o)}"></i></div></div></a>`;
+  }
+  if (paying.length) {
+    return `<a class="alert paying" href="#/mine"><span class="ico">💸</span><div style="flex:1"><b>Customer is paying…</b><div>Check your PayPal now. Money in? Tap Payment received.</div></div></a>`;
+  }
+  const paid = S.ownerOrders.filter(o => o.status === 'paid');
+  if (paid.length) {
+    const feeDue = paid.some(o => courierLink(o) && !o.feeReceived);
+    return `<a class="alert cook" href="#/mine"><span class="ico">🍳</span><div style="flex:1"><b>PAID · PREPARE IT!</b><div>${feeDue ? 'Pay the courier fee, then ' : ''}prepare it and tap Ready for pickup.</div></div></a>`;
+  }
+  return '';
+}
+
+function courierAlert() {
+  if (!isAdmin()) return '';
+  const act = S.allOrders.filter(isActive);
+  const ready = act.filter(o => o.status === 'ready');
+  const feeDue = act.filter(o => o.status === 'paid' && courierLink(o) && !o.feeReceived);
+  const onway = act.filter(o => o.status === 'picked_up');
+  const prep = act.filter(o => o.status === 'paid');
+  if (ready.length) return `<a class="alert go" href="#/admin"><span class="ico">📦</span><div style="flex:1"><b>READY · GO PICK UP!</b><div>${esc(ready[0].restaurantName)} · ${esc(ready[0].restaurantAddress)}</div></div></a>`;
+  if (feeDue.length) return `<a class="alert new" href="#/admin"><span class="ico">🛵</span><div style="flex:1"><b>NEW PAID ORDER!</b><div>Check PayPal for the ${eur(feeDue[0].fee)} fee, then tap Fee received.</div></div></a>`;
+  if (onway.length) return `<a class="alert paying" href="#/admin"><span class="ico">🚴</span><div style="flex:1"><b>DELIVER IT!</b><div>${esc(onway[0].customerName)} · ${esc(onway[0].address)}</div></div></a>`;
+  if (prep.length) return `<a class="alert cook" href="#/admin"><span class="ico">🍳</span><div style="flex:1"><b>Shop is preparing</b><div>${esc(prep[0].restaurantName)} · get ready to drive.</div></div></a>`;
+  if (openReports().length) return `<a class="alert calm" href="#/admin" data-act="tab" data-id="reports"><span class="ico">⚠️</span><div style="flex:1"><b>${openReports().length} open report${openReports().length > 1 ? 's' : ''}</b><div>Tap to review.</div></div></a>`;
+  return '';
+}
+
+function customerAlert() {
+  if (!S.user) return '';
+  const act = S.myOrders.filter(isActive);
+  const pay = act.filter(o => o.status === 'payment_sent');
+  const wait = act.filter(o => effStatus(o) === 'placed');
+  const prep = act.filter(o => o.status === 'paid');
+  const ready = act.filter(o => o.status === 'ready');
+  const onway = act.filter(o => o.status === 'picked_up');
+  if (pay.length) return `<a class="alert pay" href="#/orders"><span class="ico">💳</span><div style="flex:1"><b>PAY NOW!</b><div>Your payment link is ready. Tap, then tap Pay.</div></div></a>`;
+  if (onway.length) return `<a class="alert paying" href="#/orders"><span class="ico">🚴</span><div style="flex:1"><b>On the way to you!</b><div>Get ready for the door.</div></div></a>`;
+  if (ready.length) return `<a class="alert cook" href="#/orders"><span class="ico">📦</span><div style="flex:1"><b>Ready · courier is coming</b><div>Almost there.</div></div></a>`;
+  if (prep.length) return `<a class="alert cook" href="#/orders"><span class="ico">🍳</span><div style="flex:1"><b>Paid · being prepared</b><div>The shop is making your order.</div></div></a>`;
+  if (wait.length) return `<a class="alert calm" href="#/orders"><span class="ico">⏳</span><div style="flex:1"><b>Order sent</b><div>The shop has ${cd(wait[0])} to send your payment link.</div></div></a>`;
+  return '';
+}
+
 function render() {
   const app = document.getElementById('app');
   if (!S.authReady) { app.innerHTML = '<div class="center">Loading…</div>'; return; }
@@ -260,9 +346,10 @@ function render() {
   else if (r === '/orders') body = viewMyOrders();
   else if (r === '/mine') body = viewMine();
   else if (r === '/admin') body = viewAdmin();
+  else if (r === '/help' || r.startsWith('/help/')) { const t = r.split('/')[2]; if (HELP[t]) S.helpTab = t; body = viewHelp(); }
   else body = viewHome();
 
-  app.innerHTML = header() + '<main>' + body + '</main>' + footer();
+  app.innerHTML = header() + (shopAlert() || courierAlert() || customerAlert()) + '<main>' + body + '</main>' + footer();
   window.scrollTo(0, scrollY);
   if (fk) {
     const el = app.querySelector(`[data-draft="${CSS.escape(fk)}"]`);
@@ -271,10 +358,26 @@ function render() {
   tick();
 }
 
+/* ----- help / how it works ----- */
+const HELP = {
+  customer: { label: 'Customers', video: 'help-customer.mp4', steps: ['Pick a shop and add items to your cart (minimum €15 of food).', 'Send your order. The shop has 2 minutes to send you a payment link.', 'Pay the link. The shop starts preparing and the courier brings it to your door.'] },
+  shop: { label: 'Shops', video: 'help-shop.mp4', steps: ['Sign in with Google, open My shop, fill in your details and menu, then wait for approval.', 'Keep the page open in split screen: your PayPal on top, this page below. A new order beeps.', 'Send the payment link, check your PayPal, tap Payment received, then pay the courier fee.'] },
+  courier: { label: 'Courier', video: 'help-courier.mp4', steps: ['You get a beep when an order is paid.', 'Check PayPal, tap Fee received, then pick up when the shop says ready.', 'Tap Picked up, then Delivered. Books keeps your totals.'] }
+};
+const helpLink = t => `<p><a class="btn ghost small" href="#/help/${t}" style="text-decoration:none;display:inline-block">▶ Watch how it works</a></p>`;
+function viewHelp() {
+  const t = HELP[S.helpTab] ? S.helpTab : 'customer';
+  const x = HELP[t];
+  let h = `<h1>How it works</h1><div class="tabs">` + Object.keys(HELP).map(k => `<button class="btn ${k === t ? '' : 'ghost'}" data-act="helptab" data-id="${k}">${HELP[k].label}</button>`).join('') + `</div>`;
+  h += `<div class="card"><video controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" src="${x.video}"></video><ol>${x.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>`;
+  return h;
+}
+
 /* ----- home ----- */
 function viewHome() {
   const list = S.restaurants.filter(r => r.approved);
-  let h = `<h1>Order from local shops</h1>`;
+  let h = `<h1>Order from local shops</h1>` + helpLink('customer');
+  if (!S.user) h += `<div class="card"><b>Welcome to Dusty Roads</b><p class="muted">We bring local shops, customers and delivery together. Shops prepare the food, you order and pay the shop, and a courier brings it to your door. Sign in with Google to order or to register your shop.</p><div class="btns"><button class="btn" data-act="signin"><span class="g">G</span>Sign in with Google</button></div></div>`;
   if (!list.length) h += `<div class="card center muted">No shops yet. Own a shop or restaurant? Sign in and open <b>My shop</b> to register.</div>`;
   list.forEach(r => {
     const open = isOpen(r);
@@ -361,6 +464,23 @@ const CUSTOMER_TEXT = {
   expired: ["The shop didn't send a payment link in time. Nothing was charged.", 'closed']
 };
 
+const REPORT_REASONS = ['Courier did not show up', 'Order is late', 'Wrong or missing items', 'Payment problem', 'Customer or address problem', 'Other'];
+function reportBox(o, role) {
+  const mine = S.reports.filter(r => r.orderId === o.id && S.user && r.reporterUid === S.user.uid);
+  if (mine.length) {
+    const r = mine[0];
+    return `<p><span class="chip ${r.status === 'resolved' ? 'open' : 'wait'}">⚠ Problem reported${r.status === 'resolved' ? ' · resolved ✓' : ''}</span></p>${r.adminNote ? `<p class="muted">Courier: ${esc(r.adminNote)}</p>` : ''}`;
+  }
+  const id = esc(o.id);
+  if (S.reportFor === o.id) {
+    return `<div class="notice"><b>What went wrong?</b>
+      <select data-draft="rep_reason" style="width:100%;margin:8px 0;padding:10px;font:inherit;border-radius:10px">${REPORT_REASONS.map(x => `<option ${val('rep_reason') === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <textarea data-draft="rep_msg" maxlength="500" placeholder="Tell us what happened (optional)">${esc(val('rep_msg'))}</textarea>
+      <div class="btns"><button class="btn small" data-act="reportsend" data-id="${id}" data-v="${role}">Send report</button><button class="btn ghost small" data-act="reportcancel">Cancel</button></div></div>`;
+  }
+  return `<div class="btns"><button class="btn ghost small" data-act="reportopen" data-id="${id}">⚠ Report a problem</button></div>`;
+}
+
 function customerOrderCard(o) {
   const st = effStatus(o);
   let h = `<div class="card"><div class="row" style="border:0;padding:0"><b>${esc(o.restaurantName)}</b><span class="muted">${timeStr(orderMs(o))} · ${eur(o.total)}</span></div>${itemsHtml(o)}`;
@@ -376,13 +496,14 @@ function customerOrderCard(o) {
     h += `<p><span class="chip ${c}">${esc(t)}</span></p>`;
     if (st === 'expired') h += `<div class="btns"><button class="btn ghost small" data-act="cancel" data-id="${esc(o.id)}">Remove</button></div>`;
   }
+  if (['payment_sent', 'paid', 'ready', 'picked_up', 'delivered'].includes(st)) h += reportBox(o, 'customer');
   return h + `</div>`;
 }
 
 function viewMyOrders() {
   if (!S.user) return `<h1>My orders</h1>` + signInBlock('Sign in to see your orders.');
   const act = S.myOrders.filter(isActive), past = S.myOrders.filter(o => !isActive(o) && o.status !== 'cancelled');
-  let h = `<h1>My orders</h1>`;
+  let h = `<h1>My orders</h1>` + helpLink('customer');
   if (!S.myOrders.length) h += `<div class="card center muted">No orders yet.</div>`;
   act.forEach(o => h += customerOrderCard(o));
   if (past.length) { h += `<h2>Earlier</h2>`; past.slice(0, 20).forEach(o => h += customerOrderCard(o)); }
@@ -394,7 +515,7 @@ function viewMine() {
   if (!S.user) return `<h1>My shop</h1>` + signInBlock('Sign in to register or manage your shop.');
   const r = myRestaurant();
   if (!r) {
-    return `<h1>Register your shop</h1>
+    return `<h1>Register your shop</h1>` + helpLink('shop') + `
       <div class="card"><p class="muted">Fill this in. You can start taking orders once approved.</p>
       <label>Shop name</label><input data-draft="reg_name" maxlength="80" value="${esc(val('reg_name'))}">
       <label>Address</label><input data-draft="reg_address" maxlength="200" value="${esc(val('reg_address'))}">
@@ -402,7 +523,7 @@ function viewMine() {
       <label>Short description</label><textarea data-draft="reg_desc" maxlength="300">${esc(val('reg_desc'))}</textarea>
       <div class="btns"><button class="btn" data-act="register">Register</button></div></div>`;
   }
-  let h = `<h1>${esc(r.name)}</h1>`;
+  let h = `<h1>${esc(r.name)}</h1>` + helpLink('shop');
   if (!r.approved) h += `<div class="notice">Waiting for approval. You can set up your menu now, and customers see you once you're approved.</div>`;
   const open = isOpen(r);
   h += `<div class="card"><div class="row" style="border:0;padding:0"><div><b>Status:</b> <span class="chip ${open ? 'open' : 'closed'}">${open ? 'Open' : 'Closed'}</span>
@@ -448,20 +569,29 @@ function ownerOrderCard(o) {
     h += `<p><span class="chip wait">Waiting for payment</span></p><p class="muted">Check your payment account. When the money is in, confirm below.</p>
       <div class="btns"><button class="btn" data-act="markpaid" data-id="${id}">Payment received · start preparing</button><button class="btn danger small" data-act="ownercancel" data-id="${id}">Cancel</button></div>`;
   } else if (st === 'paid') {
-    h += `<p><span class="chip open">Paid · prepare it</span></p><div class="btns"><button class="btn" data-act="markready" data-id="${id}">Ready for pickup</button></div>`;
+    h += `<p><span class="chip open">Paid · prepare it</span></p>${feeBoxOwner(o)}<div class="btns"><button class="btn" data-act="markready" data-id="${id}">Ready for pickup</button></div>`;
   } else if (st === 'ready') {
-    h += `<p><span class="chip wait">Ready · courier is coming</span></p>`;
+    h += `<p><span class="chip wait">Ready · courier is coming</span></p>${feeBoxOwner(o)}`;
   } else if (st === 'picked_up') {
     h += `<p><span class="chip wait">Picked up by courier</span></p>`;
   }
+  if (['payment_sent', 'paid', 'ready', 'picked_up'].includes(st)) h += reportBox(o, 'shop');
   return h + `</div>`;
+}
+
+function feeBoxOwner(o) {
+  const l = courierLink(o);
+  if (!l) return '';
+  if (o.feeReceived) return `<p><span class="chip open">Courier fee received ✓</span></p>`;
+  return `<div class="notice">Now pay the courier fee <b>${eur(o.fee)}</b> (it was part of the customer's payment).</div><div class="btns"><a class="btn block" href="${esc(l)}" target="_blank" rel="noopener noreferrer">Pay courier ${eur(o.fee)} · PayPal</a></div>`;
 }
 
 /* ----- admin / courier ----- */
 function viewAdmin() {
   if (!isAdmin()) return `<h1>Admin</h1><div class="card center muted">Admins only.</div>`;
-  let h = `<h1>Admin</h1><div class="tabs"><button class="btn ${S.adminTab === 'orders' ? '' : 'ghost'}" data-act="tab" data-id="orders">Deliveries</button><button class="btn ${S.adminTab === 'restaurants' ? '' : 'ghost'}" data-act="tab" data-id="restaurants">Shops</button><button class="btn ${S.adminTab === 'books' ? '' : 'ghost'}" data-act="tab" data-id="books">Books</button></div>`;
+  let h = `<h1>Admin</h1>` + helpLink('courier') + `<div class="tabs"><button class="btn ${S.adminTab === 'orders' ? '' : 'ghost'}" data-act="tab" data-id="orders">Deliveries</button><button class="btn ${S.adminTab === 'restaurants' ? '' : 'ghost'}" data-act="tab" data-id="restaurants">Shops</button><button class="btn ${S.adminTab === 'books' ? '' : 'ghost'}" data-act="tab" data-id="books">Books</button><button class="btn ${S.adminTab === 'reports' ? '' : 'ghost'}" data-act="tab" data-id="reports">Reports${openReports().length ? ' (' + openReports().length + ')' : ''}</button></div>`;
   if (S.adminTab === 'books') return h + viewBooks();
+  if (S.adminTab === 'reports') return h + viewReports();
   if (S.adminTab === 'restaurants') {
     S.restaurants.forEach(r => {
       const open = isOpen(r);
@@ -488,9 +618,26 @@ function viewAdmin() {
       <p><b>Pickup:</b> ${esc(o.restaurantAddress)} · ${esc(o.restaurantPhone)}<br><a href="${mapsLink(o.restaurantAddress)}" target="_blank" rel="noopener noreferrer">Open in Maps</a></p>
       <p><b>Deliver to:</b> ${esc(o.customerName)}, ${esc(o.address)}<br><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · <a href="${mapsLink(o.address)}" target="_blank" rel="noopener noreferrer">Open in Maps</a></p>
       ${o.note ? `<p class="muted">Note: ${esc(o.note)}</p>` : ''}
+      ${courierLink(o) ? (o.feeReceived ? `<p><span class="chip open">Fee ${eur(o.fee)} received ✓</span></p>` : `<div class="notice">Fee ${eur(o.fee)} not confirmed yet. Check PayPal before you drive.</div><div class="btns"><button class="btn" data-act="feeok" data-id="${id}">Fee received ✓</button></div>`) : ''}
       <div class="btns">${o.status === 'ready' ? `<button class="btn" data-act="pickedup" data-id="${id}">Picked up</button>` : ''}${o.status === 'picked_up' ? `<button class="btn" data-act="delivered" data-id="${id}">Delivered</button>` : ''}<button class="btn danger small" data-act="admincancel" data-id="${id}">Cancel</button></div></div>`;
   });
   if (incoming.length) h += `<h2>Incoming (not paid yet): ${incoming.length}</h2>` + incoming.map(o => `<div class="card muted">${esc(o.restaurantName)} · ${esc(o.customerName)} · ${eur(o.total)} · ${effStatus(o) === 'placed' ? 'waiting for payment link' : 'waiting for payment'}</div>`).join('');
+  return h;
+}
+
+const openReports = () => S.reports.filter(r => r.status === 'open');
+function viewReports() {
+  let h = `<div class="btns"><button class="btn ghost small" data-act="exportreports">Download reports CSV</button></div>`;
+  if (!S.reports.length) return h + `<div class="card center muted">No reports. All quiet.</div>`;
+  S.reports.forEach(r => {
+    const o = S.allOrders.find(x => x.id === r.orderId) || {};
+    const id = esc(r.id);
+    h += `<div class="card"><div class="row" style="border:0;padding:0"><b>${esc(r.reason)}</b><span class="chip ${r.status === 'resolved' ? 'open' : 'wait'}">${r.status === 'resolved' ? 'Resolved' : 'Open'}</span></div>
+      <p class="muted">${ymd(orderMs(r))} ${timeStr(orderMs(r))} · from the ${r.role === 'shop' ? 'shop' : 'customer'}: ${esc(r.reporterName)}</p>
+      ${r.message ? `<p>${esc(r.message)}</p>` : ''}
+      <p class="muted">Order ${esc(String(r.orderId).slice(0, 8))} · ${esc(r.restaurantName)} → ${esc(r.customerName)}${o.total != null ? ' · ' + eur(o.total) : ''}${o.status ? ' · ' + esc(o.status) : ''}${o.phone ? ' · <a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a>' : ''}</p>
+      ${r.status === 'resolved' ? (r.adminNote ? `<p class="muted">Note: ${esc(r.adminNote)}</p>` : '') : `<label>Note (the reporter will see it)</label><input data-draft="note_${id}" maxlength="300" value="${esc(val('note_' + r.id))}"><div class="btns"><button class="btn small" data-act="reportresolve" data-id="${id}">Mark resolved</button></div>`}</div>`;
+  });
   return h;
 }
 
@@ -519,6 +666,7 @@ function tick() {
     if (left <= 0) { el.textContent = '0:00'; expired = true; }
     else { const s = Math.ceil(left / 1000); el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   });
+  document.querySelectorAll('[data-bar]').forEach(el => { el.style.width = Math.max(0, Math.min(100, 100 - (Date.now() - Number(el.dataset.bar)) / PAY_WINDOW_MS * 100)) + '%'; });
   return expired;
 }
 setInterval(() => { if (tick()) scheduleRender(); }, 1000);
@@ -538,8 +686,38 @@ const actions = {
   async signin() { await signInWithPopup(auth, provider); },
   async signout() { await signOut(auth); location.hash = '#/'; },
   tab(id) { S.adminTab = id; scheduleRender(); },
+  reportopen(id) { S.reportFor = id; delete drafts.rep_reason; delete drafts.rep_msg; scheduleRender(); },
+  reportcancel() { S.reportFor = null; scheduleRender(); },
+  async reportsend(id, b) {
+    need(S.user, 'Please sign in');
+    const role = b.dataset.v === 'shop' ? 'shop' : 'customer';
+    const o = (role === 'shop' ? S.ownerOrders : S.myOrders).find(x => x.id === id);
+    need(o, 'Order not found');
+    const reason = drafts.rep_reason || REPORT_REASONS[0];
+    need(REPORT_REASONS.includes(reason), 'Pick a reason');
+    const message = String(drafts.rep_msg || '').trim().slice(0, 500);
+    await addDoc(collection(db, 'reports'), { orderId: o.id, reporterUid: S.user.uid, reporterName: String(S.user.name || '').slice(0, 80), role, restaurantName: String(o.restaurantName || '').slice(0, 80), customerName: String(o.customerName || '').slice(0, 80), reason, message, status: 'open', createdAt: serverTimestamp() });
+    S.reportFor = null; delete drafts.rep_reason; delete drafts.rep_msg;
+    toast('Report sent. It is saved with your order.');
+  },
+  async reportresolve(id) {
+    need(isAdmin(), 'Admins only');
+    await updateDoc(doc(db, 'reports', id), { status: 'resolved', adminNote: String(drafts['note_' + id] || '').trim().slice(0, 300), resolvedAt: serverTimestamp() });
+    delete drafts['note_' + id]; toast('Marked as resolved');
+  },
+  exportreports() {
+    const rows = [['date', 'report_id', 'order_id', 'from', 'reporter', 'shop', 'customer', 'reason', 'message', 'status', 'note']];
+    S.reports.slice().reverse().forEach(r => rows.push([ymd(orderMs(r)), r.id, r.orderId, r.role, r.reporterName, r.restaurantName, r.customerName, r.reason, r.message, r.status, r.adminNote || '']));
+    const csv = '\ufeff' + rows.map(r => r.map(csvQ).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'dusty-roads-reports-' + localDate() + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('CSV downloaded');
+  },
+  helptab(id) { S.helpTab = id; scheduleRender(); },
   exportcsv() {
-    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const q = csvQ;
     const rows = [['date', 'order_id', 'shop', 'customer', 'food_eur', 'delivery_fee_eur', 'total_eur']];
     deliveredList().slice().reverse().forEach(o => rows.push([ymd(orderMs(o)), o.id, o.restaurantName, o.customerName, Number(o.subtotal || 0).toFixed(2), Number(o.fee || 0).toFixed(2), Number(o.total || 0).toFixed(2)]));
     const csv = '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n');
@@ -648,6 +826,7 @@ const actions = {
 
   async approve(id) { const r = S.restaurants.find(x => x.id === id); await updateDoc(restRef(id), { approved: !r.approved }); },
   async force(id, b) { const v = b.dataset.v || ''; await updateDoc(restRef(id), { forced: v, forcedDate: v ? localDate() : '' }); },
+  async feeok(id) { await setOrder(id, { feeReceived: true }); toast('Fee marked as received'); },
   async pickedup(id) { await setOrder(id, { status: 'picked_up' }); },
   async delivered(id) { await setOrder(id, { status: 'delivered' }); toast('Delivered ✓'); },
   async admincancel(id) { await setOrder(id, { status: 'cancelled' }); }
